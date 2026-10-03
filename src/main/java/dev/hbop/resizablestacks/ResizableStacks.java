@@ -1,6 +1,7 @@
 package dev.hbop.resizablestacks;
 
 import dev.hbop.resizablestacks.util.ModConfig;
+import dev.hbop.resizablestacks.util.StackSizeHelper;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -15,7 +16,7 @@ public class ResizableStacks implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        
+        StackSizeHelper.initialize(CONFIG.stackSizes());
     }
 
     public static Identifier identifier(String id) {

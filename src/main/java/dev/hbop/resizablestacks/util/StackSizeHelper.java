@@ -10,9 +10,59 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 public class StackSizeHelper {
 
     public static final int MAX_STACK_SIZE = Integer.MAX_VALUE - 1;
+    private static volatile CompiledConfig compiledConfig = CompiledConfig.EMPTY;
+
+    /**
+     * Compiles configuration identifiers once during mod initialization. The
+     * previous implementation reparsed every tag identifier and linearly
+     * scanned every configured item whenever ItemStack#getMaxStackSize ran.
+     */
+    public static void initialize(Map<String, Integer> stackSizes) {
+        Map<String, ItemRule> itemRules = new HashMap<>();
+        List<TagRule> tagRules = new ArrayList<>();
+        int order = 0;
+
+        for (Map.Entry<String, Integer> entry : stackSizes.entrySet()) {
+            String id = entry.getKey();
+            int stackSize = entry.getValue();
+
+            if (id.startsWith("#")) {
+                Identifier tagId = Identifier.tryParse(id.substring(1));
+                if (tagId == null) {
+                    ResizableStacks.LOGGER.warn("Ignoring invalid item tag '{}' in stack-size config", id);
+                } else {
+                    tagRules.add(new TagRule(
+                            TagKey.create(Registries.ITEM, tagId),
+                            stackSize,
+                            order
+                    ));
+                }
+            } else {
+                itemRules.put(id, new ItemRule(stackSize, order));
+            }
+
+            order++;
+        }
+
+        compiledConfig = new CompiledConfig(
+                Collections.unmodifiableMap(itemRules),
+                List.copyOf(tagRules)
+        );
+        ResizableStacks.LOGGER.info(
+                "Compiled {} item and {} tag stack-size override(s)",
+                itemRules.size(),
+                tagRules.size()
+        );
+    }
     
     public static int getModifiedStackSize(ItemStack stack) {
         int stackSize = getRawModifiedStackSize(stack);
@@ -40,19 +90,26 @@ public class StackSizeHelper {
     }
     
     private static int getRawModifiedStackSize(ItemStack stack) {
-        for (String id : ResizableStacks.CONFIG.stackSizes().keySet()) {
-            if (id.startsWith("#")) {
-                Identifier tagId = Identifier.tryParse(id.substring(1));
-                if (tagId != null && stack.typeHolder().is(TagKey.create(Registries.ITEM, tagId))) {
-                    return ResizableStacks.CONFIG.stackSizes().get(id);
-                }
-            }
-            else {
-                if (id.equals(stack.typeHolder().getRegisteredName())) {
-                    return ResizableStacks.CONFIG.stackSizes().get(id);
-                }
-            }
+        CompiledConfig config = compiledConfig;
+        ItemRule itemRule = config.itemRules().get(stack.typeHolder().getRegisteredName());
+
+        // Preserve configuration order: a matching tag written before an
+        // exact item rule still wins, just as it did in the original scan.
+        for (TagRule tagRule : config.tagRules()) {
+            if (itemRule != null && tagRule.order() > itemRule.order()) break;
+            if (stack.typeHolder().is(tagRule.tag())) return tagRule.stackSize();
         }
-        return -1;
+
+        return itemRule == null ? -1 : itemRule.stackSize();
+    }
+
+    private record ItemRule(int stackSize, int order) {
+    }
+
+    private record TagRule(TagKey<Item> tag, int stackSize, int order) {
+    }
+
+    private record CompiledConfig(Map<String, ItemRule> itemRules, List<TagRule> tagRules) {
+        private static final CompiledConfig EMPTY = new CompiledConfig(Map.of(), List.of());
     }
 }
