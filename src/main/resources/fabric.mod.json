@@ -1,11 +1,16 @@
 {
   "schemaVersion": 1,
-  "id": "resizablestacks",
+  "id": "balancedstacksizes",
   "version": "${version}",
-  "name": "Resizable Stacks",
-  "description": "",
+  "name": "Balanced Stack Sizes - 26.3 Port",
+  "description": "An unofficial Minecraft 26.3 port of HB0P's configurable item stack size mod.",
   "authors": ["HBOP"],
-  "contact": {},
+  "contributors": ["TheRonGDD (Minecraft 26.2 and 26.3 ports)"],
+  "contact": {
+    "homepage": "https://github.com/TheRonGDD/Resizable-Stacks",
+    "sources": "https://github.com/TheRonGDD/Resizable-Stacks",
+    "issues": "https://github.com/TheRonGDD/Resizable-Stacks/issues"
+  },
   "license": "MIT",
   "icon": "icon.png",
   "environment": "*",
@@ -22,9 +27,9 @@
     }
   ],
   "depends": {
-    "fabricloader": ">=${loader_version}",
-    "fabric": "*",
-    "minecraft": "${minecraft_version}",
-    "owo-lib": ">=0.12.20+1.21.4"
+    "fabricloader": ">=0.19.5",
+    "fabric-api": "*",
+    "minecraft": "~26.3",
+    "java": ">=25"
   }
 }
